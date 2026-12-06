@@ -43,5 +43,10 @@
 		"vite": "^8.3.8",
 		"vitest": "^5.1.0",
 		"wrangler": "^4.171.0"
+	},
+	"overrides": {
+		"runed": {
+			"@sveltejs/kit": "$@sveltejs/kit"
+		}
 	}
 }
