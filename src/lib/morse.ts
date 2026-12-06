@@ -43,6 +43,8 @@ export const NLESSONS = ORDER.length / 2;
 export const DASH_MS = 220;
 export const GAP_MS = 900;
 export const PRACTICE = 4;
+/** Words in the end-of-lesson test, keyed with no helpers. */
+export const TEST = 3;
 export const PASS = 0.8;
 
 export const LEVELS = ['Guided', 'No code hints', 'Chart fading', 'Blind letters', 'Memory'];
@@ -82,6 +84,11 @@ export function lessonLetters(n: number): { known: string[]; fresh: string[] } {
 /** Which helper level (index into LEVELS) a lesson's practice runs at. */
 export function levelFor(n: number): number {
 	return n <= 3 ? 0 : n <= 6 ? 1 : n <= 9 ? 2 : n <= 11 ? 3 : 4;
+}
+
+/** The end-of-lesson test always runs at "Blind letters" or harder: no code, no chart, no hints. */
+export function testLevelFor(n: number): number {
+	return Math.max(3, levelFor(n));
 }
 
 export function lessonName(lesson: number): string {

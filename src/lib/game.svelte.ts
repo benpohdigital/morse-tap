@@ -7,11 +7,13 @@ import {
 	ORDER,
 	PASS,
 	PRACTICE,
+	TEST,
 	isPrefix,
 	lessonLetters,
 	lessonName,
 	levelFor,
-	makeWord
+	makeWord,
+	testLevelFor
 } from './morse';
 import type { Signal } from './signals';
 import { Tone } from './tone';
@@ -21,13 +23,15 @@ const STORAGE_KEY = 'morse-tap-v2';
 export type Step =
 	| { type: 'intro'; letter: string }
 	| { type: 'prac' }
+	| { type: 'test' }
 	| { type: 'sig'; label: string; code?: string; meaning: string };
 
 export type Overlay =
 	| { kind: 'welcome'; savedLesson: number | null }
 	| { kind: 'lessonIntro'; title: string; fresh: string[]; repeat: boolean }
 	| { kind: 'win'; word: string; pts: number; meaning?: string }
-	| { kind: 'lessonEnd'; pass: boolean; pct: number; lesson: number }
+	| { kind: 'testIntro'; count: number }
+	| { kind: 'lessonEnd'; pass: boolean; pct: number; practicePct: number | null; lesson: number }
 	| { kind: 'drillEnd'; drillKind: string };
 
 interface Drill {
@@ -89,7 +93,12 @@ export class Game {
 		return DECODE[s] ?? (isPrefix(s) ? '…' : '?');
 	});
 
-	hintLabel = $derived(this.lvl >= 1 && this.step?.type === 'prac' ? 'Hint −5' : 'Hint');
+	/** True while keying the end-of-lesson test: no helpers, no hints. */
+	testing = $derived(this.step?.type === 'test');
+
+	hintLabel = $derived(
+		this.testing ? 'No hints' : this.lvl >= 1 && this.step?.type === 'prac' ? 'Hint −5' : 'Hint'
+	);
 
 	/** A prosign or other single run that is keyed as one unit. */
 	proCode = $derived(this.step?.type === 'sig' ? this.step.code : undefined);
@@ -98,6 +107,9 @@ export class Game {
 	#stepI = 0;
 	#lc = 0;
 	#lw = 0;
+	#tc = 0;
+	#tw = 0;
+	#testAnnounced = false;
 	#skipIntro = false;
 	#used = new Set<string>();
 	#drill = $state<Drill | null>(null);
@@ -193,7 +205,7 @@ export class Game {
 	}
 
 	hint() {
-		if (this.busy) return;
+		if (this.busy || this.testing) return;
 		if (this.lvl >= 1 && this.step?.type === 'prac') this.#hints++;
 		this.hinting = true;
 		clearTimeout(this.#hintT);
@@ -222,6 +234,7 @@ export class Game {
 		if (!s || this.busy) return;
 		const step = this.step;
 		const practice = step?.type === 'prac';
+		const test = step?.type === 'test';
 
 		if (step?.type === 'sig' && step.code) {
 			if (s === step.code) {
@@ -239,10 +252,12 @@ export class Game {
 		if (L && L === this.word.charAt(this.idx)) {
 			this.idx++;
 			if (practice) this.#lc++;
+			if (test) this.#tc++;
 			this.#showFlash(true, L);
 			if (this.idx === this.word.length) this.#win();
 		} else {
 			if (practice) this.#lw++;
+			if (test) this.#tw++;
 			this.#showFlash(false, L ?? null);
 			this.#shake();
 		}
@@ -267,10 +282,15 @@ export class Game {
 		if (!this.#skipIntro) for (const letter of L.fresh) steps.push({ type: 'intro', letter });
 		const n = this.lesson <= NLESSONS ? PRACTICE : 5;
 		for (let i = 0; i < n; i++) steps.push({ type: 'prac' });
+		// Free play is already helper-free, so only real lessons end with a test.
+		if (this.lesson <= NLESSONS) for (let i = 0; i < TEST; i++) steps.push({ type: 'test' });
 		this.#steps = steps;
 		this.#stepI = 0;
 		this.#lc = 0;
 		this.#lw = 0;
+		this.#tc = 0;
+		this.#tw = 0;
+		this.#testAnnounced = false;
 	}
 
 	showLessonIntro() {
@@ -293,6 +313,16 @@ export class Game {
 			else this.#lessonEnd();
 			return;
 		}
+		if (this.#steps[this.#stepI].type === 'test' && !this.#testAnnounced) {
+			this.#testAnnounced = true;
+			this.step = null;
+			this.levelLabel = 'Test · no helpers';
+			this.#showOverlay({
+				kind: 'testIntro',
+				count: this.#steps.filter((s) => s.type === 'test').length
+			});
+			return;
+		}
 		const step = this.#steps[this.#stepI++];
 		this.step = step;
 		let meaning = '';
@@ -306,7 +336,8 @@ export class Game {
 		} else {
 			this.word = makeWord(this.lesson, this.known, this.fresh, this.#used);
 			this.#used.add(this.word);
-			this.lvl = levelFor(Math.min(this.lesson, 13));
+			const n = Math.min(this.lesson, 13);
+			this.lvl = step.type === 'test' ? testLevelFor(n) : levelFor(n);
 		}
 		this.idx = 0;
 		this.seq = '';
@@ -317,12 +348,15 @@ export class Game {
 		clearTimeout(this.#wordT);
 		clearTimeout(this.#hintT);
 
-		const pracSteps = this.#steps.filter((s) => s.type === 'prac').length;
-		const pracDone = this.#steps.slice(0, this.#stepI).filter((s) => s.type === 'prac').length;
+		const count = (t: Step['type']) => this.#steps.filter((s) => s.type === t).length;
+		const done = (t: Step['type']) =>
+			this.#steps.slice(0, this.#stepI).filter((s) => s.type === t).length;
 		if (step.type === 'intro') this.levelLabel = `Learn ${step.letter} · all helpers on`;
 		else if (step.type === 'sig')
 			this.levelLabel = `${this.#drill!.kind} · ${this.#stepI} of ${this.#steps.length}`;
-		else this.levelLabel = `Practice ${pracDone} of ${pracSteps} · ${LEVELS[this.lvl]}`;
+		else if (step.type === 'test')
+			this.levelLabel = `Test ${done('test')} of ${count('test')} · no helpers`;
+		else this.levelLabel = `Practice ${done('prac')} of ${count('prac')} · ${LEVELS[this.lvl]}`;
 		this.meaning = meaning;
 
 		this.hinting = false;
@@ -347,15 +381,24 @@ export class Game {
 	}
 
 	#lessonEnd() {
-		const tot = this.#lc + this.#lw;
-		const acc = tot ? this.#lc / tot : 1;
+		const ratio = (c: number, w: number) => (c + w ? c / (c + w) : 1);
+		const tested = this.#tc + this.#tw > 0;
+		// The test decides the lesson; free play (no test) falls back to practice accuracy.
+		const acc = tested ? ratio(this.#tc, this.#tw) : ratio(this.#lc, this.#lw);
+		const practicePct = tested ? Math.round(ratio(this.#lc, this.#lw) * 100) : null;
 		const pass = acc >= PASS || this.lesson > NLESSONS;
 		if (pass) {
 			this.lesson++;
 			this.#save();
 		}
 		this.#skipIntro = !pass;
-		this.#showOverlay({ kind: 'lessonEnd', pass, pct: Math.round(acc * 100), lesson: this.lesson });
+		this.#showOverlay({
+			kind: 'lessonEnd',
+			pass,
+			pct: Math.round(acc * 100),
+			practicePct,
+			lesson: this.lesson
+		});
 	}
 
 	// ---------- guide and drills ----------

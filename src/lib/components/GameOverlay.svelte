@@ -66,14 +66,29 @@
 			<Button bind:ref={primary} size="lg" class="mt-1" onclick={() => game.nextStep()}>
 				Next
 			</Button>
+		{:else if o.kind === 'testIntro'}
+			<h2 id="ov-title" class="text-2xl font-bold text-gold">Test time</h2>
+			<p class="max-w-[30em] text-[15px]">
+				{o.count} words with no helpers: no code, no chart, no hints. Score {Math.round(
+					PASS * 100
+				)}% to pass the lesson.
+			</p>
+			<Button bind:ref={primary} size="lg" class="mt-1" onclick={() => game.nextStep()}>
+				Start test
+			</Button>
 		{:else if o.kind === 'lessonEnd'}
 			<h2 id="ov-title" class="text-2xl font-bold text-gold">
 				{o.pass ? 'Lesson complete' : 'Almost there'}
 			</h2>
-			<div class="text-xl font-bold {o.pass ? 'text-ok' : 'text-gold'}">{o.pct}% accurate</div>
+			<div class="text-xl font-bold {o.pass ? 'text-ok' : 'text-gold'}">
+				{o.pct}% {o.practicePct === null ? 'accurate' : 'on the test'}
+			</div>
+			{#if o.practicePct !== null}
+				<div class="text-sm text-muted-foreground">Practice: {o.practicePct}%</div>
+			{/if}
 			<p class="text-[15px]">
 				{#if !o.pass}
-					You need {Math.round(PASS * 100)}% to move on. Practise these letters again.
+					You need {Math.round(PASS * 100)}% on the test to move on. Practise these letters again.
 				{:else if o.lesson <= NLESSONS}
 					Next: two new letters.
 				{:else}

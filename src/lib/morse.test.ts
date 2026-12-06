@@ -11,7 +11,8 @@ import {
 	lessonLetters,
 	levelFor,
 	makeGroup,
-	makeWord
+	makeWord,
+	testLevelFor
 } from './morse';
 
 describe('morse tables', () => {
@@ -50,6 +51,13 @@ describe('lessons', () => {
 		expect([1, 3, 4, 6, 7, 9, 10, 11, 12, 13].map(levelFor)).toEqual([
 			0, 0, 1, 1, 2, 2, 3, 3, 4, 4
 		]);
+	});
+
+	it('tests every lesson with no helpers', () => {
+		for (let n = 1; n <= NLESSONS; n++) {
+			expect(testLevelFor(n)).toBeGreaterThanOrEqual(3);
+			expect(testLevelFor(n)).toBeGreaterThanOrEqual(levelFor(n));
+		}
 	});
 
 	it('puts every fresh letter in a group', () => {

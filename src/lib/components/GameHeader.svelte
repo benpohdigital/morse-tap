@@ -17,7 +17,9 @@
 	<div class="min-w-[3.2em] text-right font-bold text-gold tabular-nums" aria-label="Score">
 		{game.score}
 	</div>
-	<Button variant="outline" onclick={() => game.hint()}>{game.hintLabel}</Button>
+	<Button variant="outline" disabled={game.testing} onclick={() => game.hint()}>
+		{game.hintLabel}
+	</Button>
 	<Button
 		variant="outline"
 		size="icon"
