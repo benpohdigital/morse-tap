@@ -1,0 +1,4 @@
+# Cloudflare Pages: `npm run deploy` uploads the static build.
+name = "morse-tap"
+pages_build_output_dir = "build"
+compatibility_date = "2026-11-01"
