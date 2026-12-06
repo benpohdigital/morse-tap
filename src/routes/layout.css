@@ -93,9 +93,15 @@
 	}
 	html {
 		@apply bg-background font-sans;
+		/* Feel like an app on iOS: no double-tap zoom, no rubber-band bounce, no long-press callout. */
+		touch-action: manipulation;
+		overscroll-behavior: none;
+		-webkit-touch-callout: none;
+		-webkit-text-size-adjust: 100%;
 	}
 	body {
 		@apply bg-background text-foreground;
+		overscroll-behavior: none;
 	}
 }
 

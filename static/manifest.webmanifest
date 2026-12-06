@@ -1,0 +1,17 @@
+{
+	"name": "Morse Tap",
+	"short_name": "Morse Tap",
+	"description": "Learn Morse code by tapping. Tap for a dot, hold for a dash.",
+	"id": "/",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"orientation": "portrait",
+	"background_color": "#130f0c",
+	"theme_color": "#130f0c",
+	"icons": [
+		{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+		{ "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+		{ "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+	]
+}
