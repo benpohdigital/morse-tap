@@ -145,4 +145,11 @@ describe('listening timing', () => {
 		expect(ends).toEqual([50, 110]);
 		expect(total).toBe(110);
 	});
+
+	it('leaves a word gap, not a letter gap, between words', () => {
+		const t = { unit: 10, letterGap: 50, wordGap: 100 };
+		const { beeps, total } = schedule(['.', ' ', '.'], t);
+		expect(beeps.map((b) => b.at)).toEqual([0, 110]);
+		expect(total).toBe(120);
+	});
 });

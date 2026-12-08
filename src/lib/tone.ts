@@ -10,6 +10,7 @@ export class Tone {
 	#osc: OscillatorNode | null = null;
 	#gain: GainNode | null = null;
 	#playing: OscillatorNode | null = null;
+	#hiss: AudioBufferSourceNode | null = null;
 
 	/** Creates or wakes the audio context. Call from a tap or click so browsers allow sound. */
 	unlock(): AudioContext | null {
@@ -63,8 +64,11 @@ export class Tone {
 		this.#osc = null;
 	}
 
-	/** Plays tones at the given times (ms, from LEAD_MS from now). Replaces any playback. */
-	play(beeps: { at: number; len: number }[]) {
+	/**
+	 * Plays tones at the given times (ms, from LEAD_MS from now). Replaces any playback.
+	 * `noise` (0 to 1) adds band hiss under the signal, like a real receiver.
+	 */
+	play(beeps: { at: number; len: number }[], noise = 0) {
 		this.cancel();
 		if (this.muted || !beeps.length) return;
 		const ac = this.unlock();
@@ -91,18 +95,44 @@ export class Tone {
 			osc.start();
 			osc.stop(end + 0.05);
 			this.#playing = osc;
+			if (noise > 0) this.#startHiss(ac, noise, end + 0.3);
 		} catch {
 			this.#playing = null;
 		}
 	}
 
+	/** Filtered white noise around the tone's pitch, until `until` (audio-clock seconds). */
+	#startHiss(ac: AudioContext, level: number, until: number) {
+		const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+		const data = buf.getChannelData(0);
+		for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+		const src = ac.createBufferSource();
+		src.buffer = buf;
+		src.loop = true;
+		const filter = ac.createBiquadFilter();
+		filter.type = 'bandpass';
+		filter.frequency.value = FREQ;
+		filter.Q.value = 0.8;
+		const gain = ac.createGain();
+		gain.gain.value = 0.35 * level;
+		src.connect(filter);
+		filter.connect(gain);
+		gain.connect(ac.destination);
+		src.start();
+		src.stop(until);
+		this.#hiss = src;
+	}
+
 	/** Stops scheduled playback. */
 	cancel() {
-		try {
-			this.#playing?.stop();
-		} catch {
-			/* already stopped */
+		for (const node of [this.#playing, this.#hiss]) {
+			try {
+				node?.stop();
+			} catch {
+				/* already stopped */
+			}
 		}
 		this.#playing = null;
+		this.#hiss = null;
 	}
 }

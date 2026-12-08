@@ -114,6 +114,16 @@
 					{/each}
 				</ol>
 			{/each}
+
+			<h3 class="mt-6 mb-2 text-sm font-semibold tracking-wide text-copper uppercase">On air</h3>
+			<div class="rounded-xl border-2 bg-card px-3 py-3">
+				<div class="font-bold">QSO simulator</div>
+				<p class="mt-0.5 mb-2.5 text-sm text-muted-foreground">
+					A whole contact with a pretend station: copy its CQ and report by ear, answer it with the
+					key, then log it. Best after the Radio procedure lessons.
+				</p>
+				<Button href="/qso" class="w-full">Go on air</Button>
+			</div>
 		</div>
 	</Sheet.Content>
 </Sheet.Root>

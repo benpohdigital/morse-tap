@@ -116,7 +116,13 @@ export function codesOf(word: string): string[] {
 	return [...word].map((ch) => MORSE[ch] ?? '');
 }
 
-/** When each tone starts and stops for a run of codes, and when each code ends. */
+/** Stands for a gap between words in a list of codes. */
+export const WORD_GAP = ' ';
+
+/**
+ * When each tone starts and stops for a run of codes, and when each code ends.
+ * A WORD_GAP entry is silence the length of a word gap.
+ */
 export function schedule(
 	codes: string[],
 	t: Timing
@@ -125,7 +131,12 @@ export function schedule(
 	const ends: number[] = [];
 	let at = 0;
 	codes.forEach((code, letter) => {
-		if (letter) at += t.letterGap;
+		if (code === WORD_GAP) {
+			at += t.wordGap;
+			ends.push(at);
+			return;
+		}
+		if (letter && codes[letter - 1] !== WORD_GAP) at += t.letterGap;
 		[...code].forEach((c, el) => {
 			if (el) at += t.unit;
 			const len = c === '-' ? 3 * t.unit : t.unit;

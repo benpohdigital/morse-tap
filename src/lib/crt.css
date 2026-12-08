@@ -1,0 +1,197 @@
+/*
+ * Amber phosphor terminal, 1980s style: glow, scanlines, a curved-glass vignette,
+ * a faint flicker and a flashing block cursor.
+ *
+ * Font: DEC Terminal Modern when its file is in static/fonts/, otherwise VT323.
+ */
+@import '@fontsource/vt323';
+
+@font-face {
+	font-family: 'DEC Terminal Modern';
+	src:
+		local('DEC Terminal Modern'),
+		url('/fonts/DECTerminalModern.woff2') format('woff2'),
+		url('/fonts/DECTerminalModern.ttf') format('truetype');
+	font-display: swap;
+}
+
+.crt {
+	--amber: #ffb000;
+	--amber-hi: #ffd36b;
+	--amber-dim: #a86a00;
+	--amber-faint: #5c3a00;
+	--phosphor-bg: #140b02;
+	--glow:
+		0 0 1px rgb(255 190 60 / 0.9), 0 0 6px rgb(255 150 0 / 0.55), 0 0 16px rgb(255 120 0 / 0.3);
+
+	position: relative;
+	overflow: hidden;
+	background: radial-gradient(ellipse at 50% 45%, #1f1103 0%, var(--phosphor-bg) 70%, #0a0501 100%);
+	color: var(--amber);
+	font-family: 'DEC Terminal Modern', 'VT323', ui-monospace, monospace;
+	font-size: 22px;
+	line-height: 1.25;
+	letter-spacing: 0.02em;
+	text-shadow: var(--glow);
+	box-shadow:
+		inset 0 0 60px rgb(0 0 0 / 0.75),
+		inset 0 0 6px rgb(255 140 0 / 0.25),
+		0 10px 40px rgb(0 0 0 / 0.6);
+	animation: crt-flicker 6s infinite;
+}
+
+/* Scanlines. */
+.crt::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 2;
+	background: repeating-linear-gradient(
+		to bottom,
+		rgb(0 0 0 / 0.28) 0,
+		rgb(0 0 0 / 0.28) 1px,
+		transparent 1px,
+		transparent 3px
+	);
+}
+
+/* Curved glass: darker corners and a soft reflection. */
+.crt::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 3;
+	background:
+		radial-gradient(ellipse at 30% 15%, rgb(255 220 160 / 0.05), transparent 40%),
+		radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.65) 100%);
+}
+
+.crt-dim {
+	color: var(--amber-dim);
+	text-shadow: 0 0 6px rgb(255 120 0 / 0.25);
+}
+
+.crt-hi {
+	color: var(--amber-hi);
+}
+
+/* Reverse video, like a highlighted field or status bar. */
+.crt-rev {
+	background: var(--amber);
+	color: var(--phosphor-bg);
+	text-shadow: none;
+	box-shadow: 0 0 10px rgb(255 150 0 / 0.5);
+}
+
+.crt-rule {
+	border: 0;
+	border-top: 2px dashed var(--amber-faint);
+	margin: 0.4em 0;
+}
+
+.crt-btn {
+	border: 2px solid var(--amber);
+	padding: 0.05em 0.6em;
+	color: var(--amber);
+	text-shadow: var(--glow);
+	box-shadow: 0 0 8px rgb(255 140 0 / 0.3);
+	cursor: pointer;
+	background: transparent;
+	font: inherit;
+}
+.crt-btn:hover,
+.crt-btn:focus-visible {
+	background: var(--amber);
+	color: var(--phosphor-bg);
+	text-shadow: none;
+	outline: none;
+}
+
+/* Text you type: no box, just a dashed line under it, like a form field on a terminal. */
+.crt-input {
+	width: 100%;
+	min-width: 0;
+	border: 0;
+	border-bottom: 2px dashed var(--amber-faint);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-shadow: inherit;
+	text-transform: uppercase;
+	caret-color: var(--amber);
+	outline: none;
+	padding: 0 0.1em;
+}
+.crt-input:focus {
+	border-bottom-color: var(--amber);
+	background: rgb(255 176 0 / 0.07);
+}
+.crt-input::placeholder {
+	color: var(--amber-faint);
+	text-shadow: none;
+}
+
+/* A choice among options: the picked one in reverse video. */
+.crt-opt {
+	padding: 0 0.35em;
+	border: 0;
+	background: transparent;
+	color: var(--amber-dim);
+	font: inherit;
+	cursor: pointer;
+}
+.crt-opt[aria-pressed='true'] {
+	background: var(--amber);
+	color: var(--phosphor-bg);
+	text-shadow: none;
+	box-shadow: 0 0 10px rgb(255 150 0 / 0.5);
+}
+
+/* The flashing block cursor. */
+.crt-cursor {
+	display: inline-block;
+	width: 0.55em;
+	height: 0.95em;
+	margin-left: 0.05em;
+	vertical-align: -0.1em;
+	background: var(--amber);
+	box-shadow: var(--glow);
+	animation: crt-blink 1.06s steps(1) infinite;
+}
+
+@keyframes crt-blink {
+	50% {
+		opacity: 0;
+	}
+}
+
+@keyframes crt-flicker {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	47% {
+		opacity: 0.985;
+	}
+	48% {
+		opacity: 0.94;
+	}
+	49% {
+		opacity: 0.99;
+	}
+	82% {
+		opacity: 0.97;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.crt {
+		animation: none;
+	}
+	.crt-cursor {
+		animation: none;
+	}
+}
