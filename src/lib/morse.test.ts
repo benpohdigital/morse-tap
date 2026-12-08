@@ -12,13 +12,20 @@ import {
 	levelFor,
 	makeGroup,
 	makeWord,
-	testLevelFor
+	testLevelFor,
+	dayKey,
+	farnsworth,
+	listenWpm,
+	schedule,
+	needsWarmup,
+	warmupLetters
 } from './morse';
 
 describe('morse tables', () => {
 	it('decodes every letter back to itself', () => {
 		for (const [letter, code] of Object.entries(MORSE)) expect(DECODE[code]).toBe(letter);
-		expect(CODES).toHaveLength(26);
+		expect(CODES).toHaveLength(26 + 10 + 4);
+		expect(new Set(CODES).size).toBe(CODES.length);
 	});
 
 	it('teaches all 26 letters in 13 lessons', () => {
@@ -34,9 +41,10 @@ describe('morse tables', () => {
 
 	it('builds a tree node for every code prefix', () => {
 		expect(TREE_NODES[0]).toBe('');
-		for (const c of CODES) expect(TREE_NODES).toContain(c);
+		for (const l of ORDER) expect(TREE_NODES).toContain(MORSE[l]);
+		expect(TREE_NODES).not.toContain(MORSE['5']);
 		expect(isPrefix('.-')).toBe(true);
-		expect(isPrefix('-----')).toBe(false);
+		expect(isPrefix('-------')).toBe(false);
 	});
 });
 
@@ -83,5 +91,58 @@ describe('lessons', () => {
 		const { known, fresh } = lessonLetters(14);
 		for (let i = 0; i < 30; i++)
 			expect(makeWord(14, known, fresh, new Set()).length).toBeGreaterThanOrEqual(4);
+	});
+});
+
+describe('daily warm-up', () => {
+	it('revises only letters from earlier lessons', () => {
+		expect(warmupLetters(1)).toEqual([]);
+		expect(warmupLetters(2)).toEqual(['E', 'T']);
+		expect(warmupLetters(3)).toEqual(['E', 'T', 'A', 'I']);
+		expect(warmupLetters(14)).toEqual(ORDER);
+		expect(warmupLetters(20)).toEqual(ORDER);
+	});
+
+	it('asks once per day, after the first lesson', () => {
+		expect(needsWarmup(null, '2026-12-08')).toBe(false);
+		expect(needsWarmup({ lesson: 1 }, '2026-12-08')).toBe(false);
+		expect(needsWarmup({ lesson: 3 }, '2026-12-08')).toBe(true);
+		expect(needsWarmup({ lesson: 3, day: '2026-12-07' }, '2026-12-08')).toBe(true);
+		expect(needsWarmup({ lesson: 3, day: '2026-12-08' }, '2026-12-08')).toBe(false);
+	});
+
+	it('keys days by local date', () => {
+		expect(dayKey(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+	});
+});
+
+describe('listening timing', () => {
+	it('plays plain timing at or above the letter speed', () => {
+		expect(farnsworth(20, 20)).toEqual({ unit: 60, letterGap: 180, wordGap: 420 });
+	});
+
+	it('stretches only the gaps for a slower overall speed', () => {
+		const t = farnsworth(20, 8);
+		expect(t.unit).toBe(60);
+		expect(t.letterGap).toBeGreaterThan(180);
+		expect(t.wordGap / t.letterGap).toBeCloseTo(7 / 3);
+	});
+
+	it('gets faster with the lessons', () => {
+		expect(listenWpm(1)).toBe(5);
+		for (let n = 2; n <= 20; n++) expect(listenWpm(n)).toBeGreaterThanOrEqual(listenWpm(n - 1));
+		expect(listenWpm(20)).toBeLessThan(18);
+	});
+
+	it('schedules dots, dashes and gaps', () => {
+		const t = { unit: 10, letterGap: 50, wordGap: 100 };
+		const { beeps, ends, total } = schedule(['.-', '.'], t);
+		expect(beeps).toEqual([
+			{ at: 0, len: 10, letter: 0, el: 0 },
+			{ at: 20, len: 30, letter: 0, el: 1 },
+			{ at: 100, len: 10, letter: 1, el: 0 }
+		]);
+		expect(ends).toEqual([50, 110]);
+		expect(total).toBe(110);
 	});
 });

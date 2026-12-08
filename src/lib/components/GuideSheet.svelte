@@ -114,7 +114,7 @@
 				and best regards. I am finished.
 			</div>
 			<p class="text-[13px] text-muted-foreground">
-				73 means best regards. 88 means love and kisses. Numbers are not in the lessons yet.
+				73 means best regards. 88 means love and kisses. Numbers come after the letter lessons.
 			</p>
 
 			<h3>All procedure signals</h3>

@@ -26,8 +26,25 @@ export const MORSE: Record<string, string> = {
 	W: '.--',
 	X: '-..-',
 	Y: '-.--',
-	Z: '--..'
+	Z: '--..',
+	1: '.----',
+	2: '..---',
+	3: '...--',
+	4: '....-',
+	5: '.....',
+	6: '-....',
+	7: '--...',
+	8: '---..',
+	9: '----.',
+	0: '-----',
+	'.': '.-.-.-',
+	',': '--..--',
+	'?': '..--..',
+	'/': '-..-.'
 };
+
+export const DIGITS = '1234567890'.split('');
+export const PUNCT = ['.', ',', '?', '/'];
 
 export const DECODE: Record<string, string> = Object.fromEntries(
 	Object.entries(MORSE).map(([letter, code]) => [code, letter])
@@ -37,6 +54,9 @@ export const CODES = Object.values(MORSE);
 
 /** Letters are taught in order of how common they are in English, two per lesson. */
 export const ORDER = 'ETAINSOHRDLUCMWFGYPBVKJXQZ'.split('');
+
+/** Every character the app teaches, in teaching order. */
+export const ALL_CHARS = [...ORDER, ...DIGITS, ...PUNCT];
 export const NLESSONS = ORDER.length / 2;
 
 /** Timing and pass rules. */
@@ -46,6 +66,76 @@ export const PRACTICE = 4;
 /** Words in the end-of-lesson test, keyed with no helpers. */
 export const TEST = 3;
 export const PASS = 0.8;
+/** Words to copy by ear in each lesson, before sending practice. */
+export const LISTEN = 3;
+/** Words copied by ear in the end-of-lesson test, alongside the sent ones. */
+export const LISTEN_TEST = 2;
+/** Words in the once-a-day warm-up, half heard and half sent, with no helpers. */
+export const WARMUP = 4;
+
+/**
+ * Listening speed. Letters always play at full speed so they are heard as one sound,
+ * never counted. Only the gaps between letters stretch (Farnsworth spacing).
+ */
+export const CHAR_WPM = 18;
+
+/** The overall listening speed: 5 wpm in Lesson 1, rising one step every two lessons. */
+export function listenWpm(lesson: number): number {
+	return 5 + Math.floor((Math.min(lesson, NLESSONS) - 1) / 2);
+}
+
+export interface Timing {
+	/** One dot, in ms. */
+	unit: number;
+	/** Silence between letters, in ms. */
+	letterGap: number;
+	/** Silence between words, in ms. */
+	wordGap: number;
+}
+
+/** Farnsworth timing (ARRL formula): full-speed letters, wider gaps to hit the overall speed. */
+export function farnsworth(charWpm: number, effWpm: number): Timing {
+	const unit = 1200 / charWpm;
+	if (effWpm >= charWpm) return { unit, letterGap: 3 * unit, wordGap: 7 * unit };
+	const ta = ((60 * charWpm - 37.2 * effWpm) / (effWpm * charWpm)) * 1000;
+	return { unit, letterGap: (3 * ta) / 19, wordGap: (7 * ta) / 19 };
+}
+
+export interface Beep {
+	/** Start, in ms from the beginning. */
+	at: number;
+	len: number;
+	/** Index of the letter in the word. */
+	letter: number;
+	/** Index of the element (dot or dash) in the letter. */
+	el: number;
+}
+
+/** The codes to play for a word, one per letter. */
+export function codesOf(word: string): string[] {
+	return [...word].map((ch) => MORSE[ch] ?? '');
+}
+
+/** When each tone starts and stops for a run of codes, and when each code ends. */
+export function schedule(
+	codes: string[],
+	t: Timing
+): { beeps: Beep[]; ends: number[]; total: number } {
+	const beeps: Beep[] = [];
+	const ends: number[] = [];
+	let at = 0;
+	codes.forEach((code, letter) => {
+		if (letter) at += t.letterGap;
+		[...code].forEach((c, el) => {
+			if (el) at += t.unit;
+			const len = c === '-' ? 3 * t.unit : t.unit;
+			beeps.push({ at, len, letter, el });
+			at += len;
+		});
+		ends.push(at);
+	});
+	return { beeps, ends, total: at };
+}
 
 export const LEVELS = ['Guided', 'No code hints', 'Chart fading', 'Blind letters', 'Memory'];
 
@@ -81,6 +171,25 @@ export function lessonLetters(n: number): { known: string[]; fresh: string[] } {
 	};
 }
 
+/** Letters learned before this lesson, used for the daily warm-up. */
+export function warmupLetters(lesson: number): string[] {
+	return ORDER.slice(0, Math.min(lesson - 1, NLESSONS) * 2);
+}
+
+/** A local calendar day, e.g. "2026-12-08". */
+export function dayKey(d: Date = new Date()): string {
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Warm up on the first visit of a new day, once there are earlier letters to revise. */
+export function needsWarmup(
+	saved: { lesson: number; day?: string } | null,
+	today: string
+): boolean {
+	return !!saved && saved.lesson > 1 && saved.day !== today;
+}
+
 /** Which helper level (index into LEVELS) a lesson's practice runs at. */
 export function levelFor(n: number): number {
 	return n <= 3 ? 0 : n <= 6 ? 1 : n <= 9 ? 2 : n <= 11 ? 3 : 4;
@@ -89,10 +198,6 @@ export function levelFor(n: number): number {
 /** The end-of-lesson test always runs at "Blind letters" or harder: no code, no chart, no hints. */
 export function testLevelFor(n: number): number {
 	return Math.max(3, levelFor(n));
-}
-
-export function lessonName(lesson: number): string {
-	return lesson <= NLESSONS ? `Lesson ${lesson}` : 'Free play';
 }
 
 export function isPrefix(s: string): boolean {
@@ -145,9 +250,10 @@ export function treePos(path: string): { x: number; y: number } {
 	return { x: ((v + 0.5) / 2 ** d) * TREE_W, y: 16 + d * 36 };
 }
 
-/** Every code prefix, shortest first, starting with the root (""). */
+/** Every letter code prefix, shortest first, starting with the root (""). The chart is letters only. */
 export const TREE_NODES: string[] = (() => {
 	const seen = new Set<string>(['']);
-	for (const c of CODES) for (let i = 1; i <= c.length; i++) seen.add(c.slice(0, i));
+	for (const c of ORDER.map((l) => MORSE[l]))
+		for (let i = 1; i <= c.length; i++) seen.add(c.slice(0, i));
 	return [...seen].sort((a, b) => a.length - b.length);
 })();

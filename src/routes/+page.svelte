@@ -8,6 +8,8 @@
 	import TapPad from '#lib/components/TapPad.svelte';
 	import GameOverlay from '#lib/components/GameOverlay.svelte';
 	import GuideSheet from '#lib/components/GuideSheet.svelte';
+	import PracticeSheet from '#lib/components/PracticeSheet.svelte';
+	import LessonsSheet from '#lib/components/LessonsSheet.svelte';
 
 	const game = new Game();
 	onMount(() => game.init());
@@ -34,3 +36,5 @@
 </main>
 
 <GuideSheet {game} />
+<PracticeSheet {game} />
+<LessonsSheet {game} />

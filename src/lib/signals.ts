@@ -58,7 +58,19 @@ export const SHORT: Signal[] = [
 	['HI', 'A laugh.']
 ].map(([label, meaning]) => ({ label, meaning }));
 
+/** Numbers used as words on the radio. */
+export const NUMBER_WORDS: Signal[] = [
+	['73', 'Best regards.'],
+	['88', 'Love and kisses.'],
+	['599', 'Signal report: perfectly readable, strong, clean tone.']
+].map(([label, meaning]) => ({ label, meaning }));
+
 export const ABBREV: Signal[] = [...QCODES, ...SHORT];
+
+/** Finds a short word, number word or Q-code by its label. */
+export function word(label: string): Signal {
+	return [...SHORT, ...QCODES, ...NUMBER_WORDS].find((s) => s.label === label)!;
+}
 
 export const KIND_SIG = 'Signals';
 export const KIND_WORDS = 'Words and Q-codes';

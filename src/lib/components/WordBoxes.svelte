@@ -19,8 +19,11 @@
 		}));
 	});
 
-	let hideCode = $derived(game.lvl >= 1 && !game.hinting);
-	let hideLetters = $derived(game.wordHidden && !game.hinting);
+	// Listening: the word is what you're copying, so only letters already named show,
+	// and a hint reveals just the current one.
+	let hideCode = $derived((game.lvl >= 1 || game.listening) && !game.hinting);
+	let hideLetters = $derived((game.wordHidden || game.listening) && !game.hinting);
+	let hidePending = $derived(game.listening);
 </script>
 
 {#key game.shakeCount}
@@ -45,7 +48,8 @@
 						'block text-[28px] leading-tight font-extrabold',
 						b.state === 'done' && 'text-ok',
 						b.state === 'pend' && 'text-muted-foreground',
-						b.state !== 'done' && hideLetters && 'invisible'
+						b.state !== 'done' && hideLetters && 'invisible',
+						b.state === 'pend' && hidePending && 'invisible'
 					)}
 				>
 					{b.ch}
@@ -53,13 +57,17 @@
 				<MorseCode
 					code={b.code}
 					size="xs"
-					class={cn('mt-0.5 h-3', (b.state === 'done' || hideCode) && 'invisible')}
+					class={cn(
+						'mt-0.5 h-3',
+						(b.state === 'done' || hideCode || (b.state === 'pend' && hidePending)) && 'invisible'
+					)}
 				/>
 			</div>
 		{/each}
 	</div>
 {/key}
 
-{#if game.meaning}
+<!-- The meaning would give away a signal you're copying by ear. -->
+{#if game.meaning && !game.listening}
 	<p class="pb-1.5 text-center text-[13px] text-muted-foreground">{game.meaning}</p>
 {/if}

@@ -7,7 +7,8 @@
 
 	let text = $derived(game.flash?.text ?? game.liveText);
 	// From level 3 the live letter is hidden; only the right/wrong flash shows.
-	let hidden = $derived(!game.flash && game.lvl >= 3 && !game.hinting);
+	// While listening, the code can show as it plays but the letter is yours to name.
+	let hidden = $derived(!game.flash && (game.lvl >= 3 || game.listening) && !game.hinting);
 </script>
 
 <div
